@@ -1,5 +1,5 @@
-const APP_CACHE = 'persian-app-shell-v2';
-const CONTENT_CACHE = 'persian-course-content-v2';
+const APP_CACHE = 'persian-app-shell-v3';
+const CONTENT_CACHE = 'persian-course-content-v3';
 const SHELL = ['./','./index.html','./styles.css','./app.js','./manifest.webmanifest','./content-manifest.json','./data/lesson-01.json','./icons/icon-192.png','./icons/icon-512.png',
   './audio/lesson-01/1-1.A.m4a',
   './audio/lesson-01/1-2.Alef.m4a',
