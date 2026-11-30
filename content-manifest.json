@@ -1,0 +1,38 @@
+{
+  "contentVersion": "1.0",
+  "lessons": [
+    {
+      "id": "lesson-01",
+      "title": "Урок 1",
+      "file": "data/lesson-01.json",
+      "audioDirectory": "audio/lesson-01/"
+    }
+  ],
+  "assets": [
+    "data/lesson-01.json",
+    "audio/lesson-01/1-1.A.m4a",
+    "audio/lesson-01/1-2.Alef.m4a",
+    "audio/lesson-01/1-3.B.m4a",
+    "audio/lesson-01/1-4.M.m4a",
+    "audio/lesson-01/1-5.N.m4a",
+    "audio/lesson-01/2-1.Ab.m4a",
+    "audio/lesson-01/2-2.Nan.m4a",
+    "audio/lesson-01/2-3.Baba.m4a",
+    "audio/lesson-01/2-4.Maman.m4a",
+    "audio/lesson-01/2-5.Man.m4a",
+    "audio/lesson-01/2-6.Ma.m4a",
+    "audio/lesson-01/2-7.Nam.m4a",
+    "audio/lesson-01/3-1.m4a",
+    "audio/lesson-01/3-2.m4a",
+    "audio/lesson-01/3-3.m4a",
+    "audio/lesson-01/3-4.m4a",
+    "audio/lesson-01/3-5.m4a",
+    "audio/lesson-01/3-6.m4a",
+    "audio/lesson-01/3-7.m4a",
+    "audio/lesson-01/4-1.m4a",
+    "audio/lesson-01/4-2.m4a",
+    "audio/lesson-01/4-3.m4a",
+    "audio/lesson-01/4-4.m4a",
+    "audio/lesson-01/4-5.m4a"
+  ]
+}
