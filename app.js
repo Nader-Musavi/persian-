@@ -1,3 +1,245 @@
-const APP_VERSION='1.3',CONTENT_MANIFEST='content-manifest.json',DB_NAME='persian-course-progress',DB_VERSION=1,$app=document.getElementById('app');let manifest=null,lesson=null,progress=null,currentCards=[],cardIndex=0,cardBack=!1,audio=null,currentView='home';const todayKey=()=>new Date().toLocaleDateString('en-CA');function getCardTheme(t){return t==='حرف'?'theme-letter':t==='کلمه'?'theme-word':t==='دیالوگ'?'theme-dialogue':'theme-phrase'}function openDB(){return new Promise((e,t)=>{const n=indexedDB.open(DB_NAME,DB_VERSION);n.onupgradeneeded=()=>{const e=n.result;e.objectStoreNames.contains('state')||e.createObjectStore('state',{keyPath:'id'})},n.onsuccess=()=>e(n.result),n.onerror=()=>t(n.error)})}async function getState(){const e=await openDB();return new Promise((t,n)=>{const o=e.transaction('state','readonly').objectStore('state').get('main');o.onsuccess=()=>t(o.result?.value||{cards:{},sessions:0,practiceDays:[],lastSection:null}),o.onerror=()=>n(o.error)})}async function saveState(){const e=await openDB();return new Promise((t,n)=>{const o=e.transaction('state','readwrite');o.objectStore('state').put({id:'main',value:progress}),o.oncomplete=t,o.onerror=()=>n(o.error)})}function toast(e){let t=document.querySelector('.toast');t||(t=document.createElement('div'),t.className='toast',document.body.appendChild(t)),t.textContent=e,t.classList.remove('hide'),clearTimeout(toast.timer),toast.timer=setTimeout(()=>t.remove(),3200)}function header(){return'Персидский языкV'+APP_VERSION+''}function shell(e){$app.innerHTML=''+header()+e+'Дополнительная практика к занятиям с преподавателем'}async function loadLesson(){const e=manifest.lessons.find(e=>e.id==='lesson-01'),t=await fetch(e.file);lesson=await t.json()}function countLearned(){return lesson.cards.filter(e=>(progress.cards[e.id]?.visits||0)>=3).length}function dueCards(){const e=Date.now();return lesson.cards.filter(t=>{const n=progress.cards[t.id];return n&&n.dueAt<=e})}function markDay(){const e=todayKey();progress.practiceDays.includes(e)||(progress.practiceDays.push(e),progress.practiceDays=progress.practiceDays.slice(-365))}function cardState(e){return progress.cards[e]||(progress.cards[e]={visits:0,repeats:0,dueAt:0,lastSeen:0})}async function home(){currentView='home';const e=dueCards().length,t=countLearned(),n=lesson.cards.length;shell('Добро пожаловать!Продолжайте знакомиться с персидским языком — шаг за шагом.УРОКИ1Урок 1Буквы, слова, фразы и диалогДоступен›2Урок 2Новые материалы появятся позжеСкороОБУЧЕНИЕ↻Упражнения и повторениеПлановые карточки и повторение материала'+(e?e+' карточек':'Открыть')+'›▥Мой прогрессВаши результаты обучения›ИНФОРМАЦИЯ⚙Настройки›ⓘО проекте›?Как пользоваться приложением›Выучено слов и карточек'+t+' / '+n+'Просмотрено карточек'+lesson.cards.filter(e=>cardState(e.id).visits>0).length+'Дней обучения'+progress.practiceDays.length+''),checkContentUpdate()}function openLessonMenu(){currentView='lessonMenu',shell('← ГлавнаяУрок 1Выберите раздел. Вы можете проходить их в рекомендуемом порядке или возвращаться к любому разделу.'+lesson.sections.map((e,t)=>''+(['ا','ب','م','↔'][t]||'•')+''+e.title+''+lesson.cards.filter(t=>e.types.includes(t.type)).length+' карточек›').join('')+'↻Повторить весь урокВсе карточки урока 1›')}function openSection(e){const t=lesson.sections.find(t=>t.id===e);currentCards=lesson.cards.filter(e=>t.types.includes(e.type)),progress.lastSection=e,saveState(),startCards(currentCards,t.title+' · Урок 1','section')}function startLessonReview(){currentCards=[...lesson.cards],startCards(currentCards,'Повторение урока 1','lesson')}function startCards(e,t,n){e.length?(currentCards=e,cardIndex=0,cardBack=!1,currentView='cards',progress.sessions++,markDay(),saveState(),renderCard(t,n)):toast('В этом разделе пока нет карточек.')}function renderCard(e,t){const n=currentCards[cardIndex],o=cardState(n.id);o.visits++,o.lastSeen=Date.now(),o.dueAt=Date.now()+864e5,saveState(),cardBack=!1;const a='audio/lesson-01/'+encodeURIComponent(n.audio),s=getCardTheme(n.type);shell('← Назад'+e+''+(cardIndex+1)+' / '+currentCards.length+''+n.type+''+n.fa+'🔊↻ Нажмите на карточку, чтобы перевернуть'+n.type+''+n.fa+''+n.pronunciation+''+n.ru+''+(n.note?''+n.note+'':'')+'↻ Нажмите, чтобы вернуться🔊 Повторить звук'+(cardIndex===currentCards.length-1?'Завершить ✓':'Далее →')+'<button class="btn ghost" onclick="prevCard(''+t+'')" '+(cardIndex===0?'disabled':'')+'>← Назад↻ Перевернуть'),document.getElementById('play-audio').onclick=e=>{e.stopPropagation(),playCurrent(a)}}function toggleFlip(){const e=document.getElementById('flashcard');e&&(cardBack=!cardBack,e.classList.toggle('is-flipped',cardBack))}function showAnswer(){const e=document.getElementById('flashcard');e&&!cardBack&&(cardBack=!0,e.classList.add('is-flipped'))}function playCurrent(e){audio&&(audio.pause(),audio=null),audio=new Audio(e);const t=document.getElementById('play-audio');t&&(t.textContent='…'),audio.onended=()=>{t&&(t.textContent='🔊'),showAnswer()},audio.onerror=()=>{t&&(t.textContent='🔊'),toast('Не удалось воспроизвести аудио. Проверьте файл или подключение.')},audio.play().catch(()=>{t&&(t.textContent='🔊'),toast('Нажмите на значок ещё раз, чтобы воспроизвести аудио.')})}function repeatCurrent(){const e=currentCards[cardIndex];cardState(e.id).repeats++,saveState();const t=document.getElementById('play-audio');t&&t.click()}function nextCard(e){audio&&(audio.pause(),audio=null),cardIndex<currentCards.length-1?(cardIndex++,renderCard(e==='review'?'Повторение на сегодня':'Карточки',e)):(markDay(),saveState(),showCompletion(e))}function prevCard(e){cardIndex>0&&(cardIndex--,renderCard('Карточки',e))}function showCompletion(e){currentView='complete',shell('🌱Отличная работа!Вы завершили эту серию карточек. Регулярное повторение помогает закрепить знания.ПродолжитьНа главную')}function startPracticeByIds(e){const t=JSON.parse(decodeURIComponent(e)),n=t.map(e=>lesson.cards.find(t=>t.id===e)).filter(
-Boolean);startCards(n,'Повторение на сегодня','review')}function startPracticeByTypes(e,t){const n=JSON.parse(decodeURIComponent(e));startCards(lesson.cards.filter(e=>n.includes(e.type)),t,'review')}function startPracticeAll(){startCards([...lesson.cards],'Повторение всего урока','review')}function openPractice(){currentView='practice';const e=dueCards(),t=lesson.cards.filter(e=>cardState(e.id).visits>0),n=encodeURIComponent(JSON.stringify(e.map(e=>e.id)));shell('← ГлавнаяУпражнения и повторениеЗдесь можно повторить карточки, которые уже встречались в уроках. Это дополнительная практика к занятиям и заданиям преподавателя.Карточки, запланированные к повторению'+e.length+'Просмотренные карточки'+t.length+'Выполнено повторений'+lesson.cards.reduce((e,t)=>e+(progress.cards[t.id]?.repeats||0),0)+'<button class="btn" style="width:100%;margin-top:14px" onclick="startPracticeByIds(''+n+'')" '+(e.length?'':'disabled')+'>Начать запланированное повторение'+(e.length?'':'На сегодня нет запланированных карточек. Можно повторить изученный материал ниже.')+'ВЫБРАТЬ МАТЕРИАЛ ДЛЯ ПОВТОРЕНИЯ'+lesson.sections.map(e=>'↻'+e.title+'›').join('')+'▦Повторить весь урок›')}function openProgress(){currentView='progress';const e=countLearned(),t=lesson.cards.filter(e=>cardState(e.id).visits>0).length,n=lesson.cards.reduce((e,t)=>e+(progress.cards[t.id]?.repeats||0),0),o=Math.round(e/lesson.cards.length100);shell('← ГлавнаяМой прогрессЗдесь отображаются занятия и карточки, с которыми вы уже работали.Урок 1'+o+'%Доля карточек, которые вы повторили не менее трёх раз'+e+'Карточек закреплено'+t+'Карточек просмотрено'+n+'Повторений карточек'+progress.practiceDays.length+'Дней с практикойПО УРОКАМУрок 1'+Math.round(t/lesson.cards.length100)+'% просмотреноУрок 2СкороЭти показатели отражают работу в приложении, а не полную оценку владения персидским языком.')}function openSettings(){currentView='settings',shell('← ГлавнаяНастройкиУправление сохранением и восстановлением ваших учебных данных.⇩Создать резервную копиюСохранить историю занятий в файл›⇧Восстановить данныеЗагрузить ранее сохранённую копию›Версия приложенияV'+APP_VERSION+'Версия учебных материалов: '+manifest.contentVersion+'')}async function exportBackup(){const e={format:'persian-course-backup',backupVersion:1,createdAt:new Date().toISOString(),contentVersion:manifest.contentVersion,progress:progress},t=new Blob([JSON.stringify(e,null,2)],{type:'application/json'}),n=new File([t],'persian-course-backup-'+todayKey()+'.json',{type:'application/json'});if(navigator.share&&navigator.canShare?.({files:[n]}))try{return void await navigator.share({files:[n],title:'Резервная копия курса персидского языка'})}catch(e){if(e.name==='AbortError')return}const o=URL.createObjectURL(t),a=document.createElement('a');a.href=o,a.download=n.name,a.click(),URL.revokeObjectURL(o),toast('Резервная копия создана. Файл можно отправить через WhatsApp или Telegram.')}async function importBackup(e){const t=e.target.files?.[0];if(t)try{const e=JSON.parse(await t.text());if(e.format!=='persian-course-backup'||!e.progress?.cards)throw new Error('bad');if(!confirm('Текущие данные будут заменены данными из резервной копии. Продолжить?'))return;progress=e.progress,await saveState(),toast('Данные восстановлены.'),openSettings()}catch(e){toast('Не удалось прочитать эту резервную копию.')}finally{e.target.value=''}}function openAbout(){currentView='about',shell('← ГлавнаяО проектеЭто приложение создано как дополнительный инструмент для изучения персидского языка русскоговорящими учениками.Основное обучение проходит на онлайн-занятиях с преподавателем. Приложение помогает повторять пройденный материал, слушать произношение и закреплять буквы, слова и фразы.Оно не заменяет занятия с преподавателем и письменные домашние задания. Наилучший результат достигается, когда вы совмещаете уроки, задания преподавателя и регулярную практику в приложении.Автор и информация о разработчике будут добавлены после согласования текста.')}function openGuide(){currentView='guide',shell('← ГлавнаяКак пользоваться приложением1. Откройте урокНа главной странице выберите доступный урок, затем нужный раздел: буквы, слова, фразы и предложения или диалог.2. Работайте с карточкамиНажмите на значок 🔊, чтобы прослушать запись преподавателя, или нажмите на саму карточку, чтобы перевернуть её на 3D-сторону с переводом и транскрипцией.3. Повторяйте материалМожно повторить карточки прямо внутри урока или открыть общий раздел «Упражнения и повторение».4. Следите за прогрессомВ разделе «Мой прогресс» отображается история работы с карточками и количество дней практики.5. Сохраняйте резервную копиюУчебные данные хранятся на этом устройстве. Создавайте резервную копию и сохраняйте файл в надёжном месте или отправляйте его себе через мессенджер.ВажноПриложение дополняет онлайн-занятия и не заменяет домашние задания преподавателя. Для хорошего результата используйте все три способа обучения.')}async function checkContentUpdate(){try{const e=await fetch(CONTENT_MANIFEST+'?t='+Date.now(),{cache:'no-store'});if(!e.ok)return;const t=await e.json();if(t.contentVersion!==manifest.contentVersion){const e=document.getElementById('content-notice');e&&(e.innerHTML='Доступны новые учебные материалы.Обновить материалы'),window.latestManifest=t}}catch(e){}}async function applyContentUpdate(){if(!navigator.onLine)return void toast('Для загрузки новых материалов подключитесь к интернету.');try{const e=window.latestManifest;if(!e)return;const t=[CONTENT_MANIFEST,...(e.assets||[]),...(e.lessons||[]).map(e=>e.file)];'serviceWorker'in navigator&&navigator.serviceWorker.controller&&navigator.serviceWorker.controller.postMessage({type:'CACHE_URLS',urls:t}),localStorage.setItem('persian-content-version',e.contentVersion),toast('Материалы обновлены.'),setTimeout(()=>location.reload(),700)}catch(e){toast('Не удалось обновить материалы. Попробуйте ещё раз.')}}async function init(){try{progress=await getState();const e=await fetch(CONTENT_MANIFEST);manifest=await e.json(),await loadLesson(),home(),registerSW()}catch(e){$app.innerHTML='Не удалось загрузить приложениеПроверьте подключение к интернету и обновите страницу.'}}function registerSW(){'serviceWorker'in navigator&&navigator.serviceWorker.register('sw.js').then(e=>{e.waiting&&navigator.serviceWorker.controller&&showAppUpdate(e.waiting),e.addEventListener('updatefound',()=>{const t=e.installing;t&&t.addEventListener('statechange',()=>{t.state==='installed'&&navigator.serviceWorker.controller&&showAppUpdate(t)})}),document.addEventListener('visibilitychange',()=>{document.hidden||e.update().catch(()=>{})})}).catch(()=>{})}function showAppUpdate(e){if(document.getElementById('app-update'))return;const t=document.createElement('div');t.id='app-update',t.className='notice',t.style.position='fixed',t.style.top='8px',t.style.left='12px',t.style.right='12px',t.style.zIndex='10',t.innerHTML='Доступно обновление приложения.Обновить',t.querySelector('button').onclick=()=>e.postMessage('SKIP_WAITING'),document.body.appendChild(t),
-navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload(),{once:!0})}window.addEventListener('beforeinstallprompt',e=>{e.preventDefault(),window.installPrompt=e}),init();
+const APP_VERSION = '1.5';
+const CONTENT_MANIFEST = 'content-manifest.json';
+const DB_NAME = 'persian-course-progress';
+const DB_VERSION = 1;
+const $app = document.getElementById('app');
+
+let manifest = null;
+let lesson = null;
+let progress = null;
+let currentCards = [];
+let cardIndex = 0;
+let cardBack = false;
+let audio = null;
+let currentView = 'home';
+
+function todayKey() {
+  return new Date().toLocaleDateString('en-CA');
+}
+
+function getCardTheme(type) {
+  if (type === 'حرف') return 'theme-letter';
+  if (type === 'کلمه') return 'theme-word';
+  if (type === 'دیالوگ') return 'theme-dialogue';
+  return 'theme-phrase';
+}
+
+function openDB() {
+  return new Promise(function(resolve, reject) {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = function() {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('state')) {
+        db.createObjectStore('state', { keyPath: 'id' });
+      }
+    };
+    req.onsuccess = function() { resolve(req.result); };
+    req.onerror = function() { reject(req.error); };
+  });
+}
+
+async function getState() {
+  const db = await openDB();
+  return new Promise(function(resolve, reject) {
+    const tx = db.transaction('state', 'readonly');
+    const r = tx.objectStore('state').get('main');
+    r.onsuccess = function() {
+      resolve(r.result && r.result.value ? r.result.value : { cards: {}, sessions: 0, practiceDays: [], lastSection: null });
+    };
+    r.onerror = function() { reject(r.error); };
+  });
+}
+
+async function saveState() {
+  const db = await openDB();
+  return new Promise(function(resolve, reject) {
+    const tx = db.transaction('state', 'readwrite');
+    tx.objectStore('state').put({ id: 'main', value: progress });
+    tx.oncomplete = resolve;
+    tx.onerror = function() { reject(tx.error); };
+  });
+}
+
+function toast(s) {
+  let el = document.querySelector('.toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'toast';
+    document.body.appendChild(el);
+  }
+  el.textContent = s;
+  el.classList.remove('hide');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(function() { el.remove(); }, 3200);
+}
+
+function header() {
+  return '<header class="top"><div class="brand">Персидский язык</div><div class="version">V' + APP_VERSION + '</div></header>';
+}
+
+function shell(content) {
+  $app.innerHTML = '<main class="shell">' + header() + content + '<div class="footer">Дополнительная практика к занятиям с преподавателем</div></main>';
+}
+
+async function loadLesson() {
+  const first = manifest.lessons.find(function(x) { return x.id === 'lesson-01'; });
+  const res = await fetch(first.file);
+  lesson = await res.json();
+}
+
+function countLearned() {
+  return lesson.cards.filter(function(c) {
+    return ((progress.cards[c.id] && progress.cards[c.id].visits) || 0) >= 3;
+  }).length;
+}
+
+function dueCards() {
+  const now = Date.now();
+  return lesson.cards.filter(function(c) {
+    const s = progress.cards[c.id];
+    return s && s.dueAt <= now;
+  });
+}
+
+function markDay() {
+  const k = todayKey();
+  if (!progress.practiceDays.includes(k)) {
+    progress.practiceDays.push(k);
+    progress.practiceDays = progress.practiceDays.slice(-365);
+  }
+}
+
+function cardState(id) {
+  if (!progress.cards[id]) {
+    progress.cards[id] = { visits: 0, repeats: 0, dueAt: 0, lastSeen: 0 };
+  }
+  return progress.cards[id];
+}
+
+async function home() {
+  currentView = 'home';
+  const due = dueCards().length;
+  const learned = countLearned();
+  const total = lesson.cards.length;
+  const seenCount = lesson.cards.filter(function(c) { return cardState(c.id).visits > 0; }).length;
+
+  const html = [
+    '<h1 class="page-title">Добро пожаловать!</h1>',
+    '<p class="sub">Продолжайте знакомиться с персидским языком — шаг за шагом.</p>',
+    '<div id="content-notice"></div>',
+    '<div class="section-label">УРОКИ</div>',
+    '<button class="item" onclick="openLessonMenu()">',
+      '<span class="item-main"><span class="item-icon">1</span><span><span class="item-title">Урок 1</span><span class="item-desc">Буквы, слова, фразы и диалог</span></span></span>',
+      '<span class="badge good">Доступен</span><span class="arrow">›</span>',
+    '</button>',
+    '<div class="item" style="opacity:.58">',
+      '<span class="item-main"><span class="item-icon">2</span><span><span class="item-title">Урок 2</span><span class="item-desc">Новые материалы появятся позже</span></span></span>',
+      '<span class="badge soon">Скоро</span>',
+    '</div>',
+    '<div class="section-label">ОБУЧЕНИЕ</div>',
+    '<button class="item" onclick="openPractice()">',
+      '<span class="item-main"><span class="item-icon">↻</span><span><span class="item-title">Упражнения и повторение</span><span class="item-desc">Плановые карточки и повторение материала</span></span></span>',
+      '<span class="badge ' + (due ? 'good' : '') + '">' + (due ? due + ' карточек' : 'Открыть') + '</span><span class="arrow">›</span>',
+    '</button>',
+    '<button class="item" onclick="openProgress()">',
+      '<span class="item-main"><span class="item-icon">▥</span><span><span class="item-title">Мой прогресс</span><span class="item-desc">Ваши результаты обучения</span></span></span>',
+      '<span class="arrow">›</span>',
+    '</button>',
+    '<div class="section-label">ИНФОРМАЦИЯ</div>',
+    '<button class="item" onclick="openSettings()"><span class="item-main"><span class="item-icon">⚙</span><span class="item-title">Настройки</span></span><span class="arrow">›</span></button>',
+    '<button class="item" onclick="openAbout()"><span class="item-main"><span class="item-icon">ⓘ</span><span class="item-title">О проекте</span></span><span class="arrow">›</span></button>',
+    '<button class="item" onclick="openGuide()"><span class="item-main"><span class="item-icon">?</span><span class="item-title">Как пользоваться приложением</span></span><span class="arrow">›</span></button>',
+    '<div class="panel">',
+      '<div class="list-row"><span>Выучено слов и карточек</span><strong>' + learned + ' / ' + total + '</strong></div>',
+      '<div class="list-row"><span>Просмотрено карточек</span><strong>' + seenCount + '</strong></div>',
+      '<div class="list-row"><span>Дней обучения</span><strong>' + progress.practiceDays.length + '</strong></div>',
+    '</div>'
+  ].join('');
+
+  shell(html);
+  checkContentUpdate();
+}
+
+function openLessonMenu() {
+  currentView = 'lessonMenu';
+  const icons = ['ا', 'ب', 'م', '↔'];
+  const sectionsHtml = lesson.sections.map(function(s, i) {
+    const count = lesson.cards.filter(function(c) { return s.types.includes(c.type); }).length;
+    return '<button class="item" onclick="openSection(\'' + s.id + '\')">' +
+      '<span class="item-main"><span class="item-icon">' + (icons[i] || '•') + '</span>' +
+      '<span><span class="item-title">' + s.title + '</span><span class="item-desc">' + count + ' карточек</span></span></span>' +
+      '<span class="arrow">›</span></button>';
+  }).join('');
+
+  const html = [
+    '<button class="back" onclick="home()">← Главная</button>',
+    '<h1 class="page-title">Урок 1</h1>',
+    '<p class="sub">Выберите раздел. Вы можете проходить их в рекомендуемом порядке или возвращаться к любому разделу.</p>',
+    sectionsHtml,
+    '<button class="item" onclick="startLessonReview()"><span class="item-main"><span class="item-icon">↻</span><span><span class="item-title">Повторить весь урок</span><span class="item-desc">Все карточки урока 1</span></span></span><span class="arrow">›</span></button>'
+  ].join('');
+
+  shell(html);
+}
+
+function openSection(id) {
+  const sec = lesson.sections.find(function(s) { return s.id === id; });
+  currentCards = lesson.cards.filter(function(c) { return sec.types.includes(c.type); });
+  progress.lastSection = id;
+  saveState();
+  startCards(currentCards, sec.title + ' · Урок 1', 'section');
+}
+
+function startLessonReview() {
+  currentCards = lesson.cards.slice();
+  startCards(currentCards, 'Повторение урока 1', 'lesson');
+}
+
+function startCards(cards, title, source) {
+  if (!cards.length) {
+    toast('В этом разделе пока нет карточек.');
+    return;
+  }
+  currentCards = cards;
+  cardIndex = 0;
+  cardBack = false;
+  currentView = 'cards';
+  progress.sessions++;
+  markDay();
+  saveState();
+  renderCard(title, source);
+}
+
+function renderCard(title, source) {
+  const c = currentCards[cardIndex];
+  const s = cardState(c.id);
+  s.visits++;
+  s.lastSeen = Date.now();
+  s.dueAt = Date.now() + 24 * 60 * 60 * 1000;
+  saveState();
+  cardBack = false;
+
+  const audioUrl = 'audio/lesson-01/' + encodeURIComponent(c.audio);
+  const themeClass = getCardTheme(c.type);
+  const backAction = source === 'review' ? 'openPractice()' : 'openLessonMenu()';
+  const nextLabel = cardIndex === currentCards.length - 1 ? 'Завершить ✓' : 'Далее →';
+  const prevDisabled = cardIndex === 0 ? 'disabled' : '';
+  const noteHtml = c.note ? '<div class="note">' + c.note + '</div>' : '<div style="height:4px"></div>';
+
+  const html = [
+    '<button class="back" onclick="' + backAction + '">← Назад</button>',
+    '<div style="display:flex;justify-content:space-between;align-items:center">',
+      '<div class="counter">' + title + '</div>',
+      '<div class="counter"><strong>' + (cardIndex + 1) + '</strong> / ' + currentCards.length + '</div>',
+    '</div>',
+    '<div class="flip-scene ' + themeClass + '" id="flip-scene" onclick="toggleFlip()">',
+      '<div class="flip-card" id="flashcard">',
+        '<div class="card-face card-front">',
+          '<div class="card-type-pill">' + c.type + '</div>',
+          '<div class="persian" dir="rtl" lang="fa">' + c.fa + '</div>',
+          '<div style="display:flex;flex-direction:column;align-items:center;gap:10px">',
+            '<button class="sound" id="play-audio" aria-label="Прослушать">🔊</button>',
+            '<div class="flip-hint">↻ Нажмите на карточку, чтобы перевернуть</div>',
+          '</div>',
+        '</div>',
+        '<div class="card-face card-back">',
