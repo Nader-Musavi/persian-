@@ -1,13 +1,11 @@
-const APP_VERSION = '1.1';
+const APP_VERSION = '1.2';
 const CONTENT_MANIFEST = 'content-manifest.json';
 const DB_NAME = 'persian-course-progress';
 const DB_VERSION = 1;
 const $app = document.getElementById('app');
 let manifest = null, lesson = null, progress = null, currentCards = [], cardIndex = 0, cardBack = false, audio = null, currentView = 'home';
 
-const fa = s => s;
 const todayKey = () => new Date().toLocaleDateString('en-CA');
-const fmt = n => new Intl.NumberFormat('ru-RU').format(n);
 
 function getCardTheme(type) {
   if (type === 'حرف') return 'theme-letter';
@@ -62,11 +60,11 @@ function toast(s) {
 }
 
 function header() {
-  return `<header class="top"><div class="brand">Персидский язык</div><div class="version">V${APP_VERSION}</div></header>`;
+  return '<header class="top"><div class="brand">Персидский язык</div><div class="version">V' + APP_VERSION + '</div></header>';
 }
 
 function shell(content) {
-  $app.innerHTML = `<main class="shell">${header()}${content}<div class="footer">Дополнительная практика к занятиям с преподавателем</div></main>`;
+  $app.innerHTML = '<main class="shell">' + header() + content + '<div class="footer">Дополнительная практика к занятиям с преподавателем</div></main>';
 }
 
 async function loadLesson() {
@@ -210,7 +208,7 @@ function openSection(id) {
   currentCards = lesson.cards.filter(c => sec.types.includes(c.type));
   progress.lastSection = id;
   saveState();
-  startCards(currentCards, `${sec.title} · Урок 1`, 'section');
+  startCards(currentCards, sec.title + ' · Урок 1', 'section');
 }
 
 function startLessonReview() {
@@ -242,7 +240,7 @@ function renderCard(title, source) {
   saveState();
   cardBack = false;
 
-  const audioUrl = `audio/lesson-01/${encodeURIComponent(c.audio)}`;
+  const audioUrl = 'audio/lesson-01/' + encodeURIComponent(c.audio);
   const themeClass = getCardTheme(c.type);
 
   shell(`
@@ -251,32 +249,27 @@ function renderCard(title, source) {
       <div class="counter">${title}</div>
       <div class="counter"><strong>${cardIndex + 1}</strong> / ${currentCards.length}</div>
     </div>
-
     <div class="flip-scene ${themeClass}" id="flip-scene" onclick="toggleFlip()">
       <div class="flip-card" id="flashcard">
-        
-        <!-- روی کارت -->
         <div class="card-face card-front">
           <div class="card-type-pill">${c.type}</div>
           <div class="persian" dir="rtl" lang="fa">${c.fa}</div>
           <div style="display:flex;flex-direction:column;align-items:center;gap:10px">
-            <button class="sound" id="play-audio" aria-label="Прослушать" onclick="event.stopPropagation()">🔊</button>
+            <button class="sound" id="play-audio" aria-label="Прослушать">🔊</button>
             <div class="flip-hint">↻ Нажмите на карточку, чтобы перевернуть</div>
           </div>
         </div>
-
-        <!-- پشت کارت -->
         <div class="card-face card-back">
           <div class="card-type-pill">${c.type}</div>
           <div class="persian-mini" dir="rtl" lang="fa">${c.fa}</div>
           <div class="pron" lang="ru">${c.pronunciation}</div>
           <div class="meaning">${c.ru}</div>
-          ${c.note ? `<div class="note">${c.note}</div>` : '<div style="height:4px"></div>'}
+          ${c.note ? '<div class="note">' + c.note + '</div>' : '<div style="height:4px"></div>'}
           <div class="flip-hint">↻ Нажмите, чтобы вернуться</div>
         </div>
-
       </div>
     </div>
-
     <div class="btn-row">
       <button class="btn secondary" onclick="repeatCurrent()">🔊 Повторить звук</button>
+      <button class="btn" onclick="nextCard('${source}')">${cardIndex === currentCards.length - 1 ? 'Завершить ✓' : 'Далее →'}</button>
+    </div>
