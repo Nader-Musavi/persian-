@@ -6,15 +6,26 @@
   <meta name="theme-color" content="#26734d">
   <title>Персидский язык</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=12">
+  <link rel="stylesheet" href="styles.css?v=16">
 </head>
 <body>
   <div id="app"></div>
   <script>
-    window.onerror = function(msg, url, line) {
-      document.body.innerHTML = '<div style="padding:20px;color:#b91c1c;font-family:sans-serif;direction:ltr"><h3>Error Detected:</h3><p>' + msg + '</p><p>Line: ' + line + '</p></div>';
-    };
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function(regs) {
+        for (let reg of regs) {
+          reg.unregister();
+        }
+      });
+    }
+    if ('caches' in window) {
+      caches.keys().then(function(names) {
+        for (let name of names) {
+          caches.delete(name);
+        }
+      });
+    }
   </script>
-  <script src="app.js?v=12"></script>
+  <script src="app.js?v=16"></script>
 </body>
 </html>
